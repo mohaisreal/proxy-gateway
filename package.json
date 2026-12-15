@@ -1,5 +1,5 @@
 {
-  "name": "seanime-provider-gateway",
+  "name": "proxy-gateway",
   "version": "0.1.0",
   "private": true,
   "type": "module",

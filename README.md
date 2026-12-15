@@ -1,4 +1,4 @@
-# Gateway compartido para Seanime
+# Proxy Gateway
 
 Prototipo para un VPS: un navegador Chromium compartido obtiene las respuestas y conserva las cookies en memoria. Los perfiles de `profiles.mjs` fijan dominios, rutas y parámetros permitidos; no se aceptan URLs arbitrarias. `mangadex` ofrece las rutas de la API necesarias para el proveedor de manga; `animejara` expone un ejemplo de transporte HTML para un proveedor de streaming. Esta versión no modifica el proveedor AnimeJara ni resuelve reproductores o retransmite vídeo. Los dos perfiles usan la misma cola y transporte.
 
@@ -8,7 +8,7 @@ MangaDex usa POWBlock, que puede necesitar JavaScript y WebAssembly. Se usa Play
 
 El repositorio debe estar accesible desde Dokploy y contener estos archivos en la rama seleccionada. Los archivos que solo estén en tu equipo no se despliegan desde Git. La aplicación necesita un único contenedor; no requiere servicio FlareSolverr ni Docker Compose.
 
-1. Crea un proyecto y una **Application** en Dokploy. Configura el proveedor Git, el repositorio `mohaisreal/seanime-gateway` y la rama `main`.
+1. Crea un proyecto y una **Application** en Dokploy. Configura el proveedor Git, el repositorio `mohaisreal/proxy-gateway` y la rama `main`.
 2. En la configuración del repositorio, establece **Build Path** en `/`. En **Build Type**, selecciona `Dockerfile`, con **Dockerfile Path** `Dockerfile` y **Docker Context Path** `.`. Guarda los cambios.
 3. En **Environment**, configura `PORT=8080` y, opcionalmente, `MAX_PENDING=20`. Usa una sola réplica: las cookies, la cola, la caché y el límite de peticiones viven en memoria y no se comparten entre réplicas.
 4. En **Domains**, añade un dominio o genera uno, con ruta `/` y **Container Port** `8080`. Para un dominio propio, apunta el DNS al VPS y activa HTTPS con un certificado válido. No publiques el puerto 8080 en **Advanced → Ports**: Traefik se conecta al puerto interno.
