@@ -7,6 +7,10 @@ test('only explicit routes and parameters are admitted', () => {
   assert.equal(resolveProfile('mangadex', '/manga', query('url=http://127.0.0.1')), null)
   assert.equal(resolveProfile('mangadex', '//127.0.0.1/', query('')), null)
   assert.equal(resolveProfile('mangadex', '/manga', query('limit=1000')), null)
+  const feed = '/manga/11111111-2222-3333-4444-555555555555/feed'
+  assert.ok(resolveProfile('mangadex', feed, query('limit=500')))
+  assert.equal(resolveProfile('mangadex', feed, query('limit=501')), null)
+  assert.equal(resolveProfile('mangadex', '/manga', query('limit=500')), null)
   assert.equal(resolveProfile('animejara', '/catalogo/', query('q=test')).format, 'html')
   assert.equal(resolveProfile('animejara', '/admin/', query('')), null)
   assert.equal(resolveProfile('animejara', '/anime/name/', query('q=test')), null)

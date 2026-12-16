@@ -2,7 +2,7 @@
 const uuid = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
 const allowed = [
   { pattern: /^\/manga$/, keys: ['title', 'limit', 'offset', 'includes[]', 'contentRating[]'] },
-  { pattern: new RegExp(`^/manga/${uuid}/feed$`), keys: ['limit', 'offset', 'includes[]', 'order[chapter]', 'includeExternalUrl', 'includeEmptyPages'] },
+  { pattern: new RegExp(`^/manga/${uuid}/feed$`), maxLimit: 500, keys: ['limit', 'offset', 'includes[]', 'order[chapter]', 'includeExternalUrl', 'includeEmptyPages'] },
   { pattern: new RegExp(`^/at-home/server/${uuid}$`), keys: [] },
 ]
 export function resolveProfile(name, path, query) {
@@ -19,7 +19,7 @@ export function resolveProfile(name, path, query) {
   for (const [key, value] of query) {
     if (!rule.keys.includes(key) || value.length > 200) return null
     if ((key === 'limit' || key === 'offset') && !/^\d{1,5}$/.test(value)) return null
-    if (key === 'limit' && (+value < 1 || +value > 100)) return null
+    if (key === 'limit' && (+value < 1 || +value > (rule.maxLimit || 100))) return null
     if (key === 'includes[]' && !['cover_art', 'scanlation_group'].includes(value)) return null
     if (key === 'contentRating[]' && !['safe', 'suggestive', 'erotica'].includes(value)) return null
     if (key === 'order[chapter]' && !['asc', 'desc'].includes(value)) return null
