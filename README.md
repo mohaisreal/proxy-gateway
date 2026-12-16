@@ -18,6 +18,14 @@ La primera petición puede tardar hasta aproximadamente un minuto si aparece un 
 
 Por defecto, `TRUST_PROXY` está desactivado y el límite de 60 peticiones por minuto se aplica a la dirección de la conexión; detrás de Traefik eso puede agrupar a varios usuarios. Si has verificado que solo el proxy de confianza puede alcanzar el contenedor y que sustituye `X-Real-IP` por la IP correcta, establece `TRUST_PROXY=true` y redespliega. Si hay otro proxy delante de Traefik, configura sus direcciones de confianza en Traefik; no aceptes cabeceras enviadas directamente por el cliente. Comprueba el comportamiento de tu instalación antes de depender de este límite.
 
+## Logs y límites de tráfico
+
+Los logs de ejecución se escriben en stdout/stderr en formato JSON y aparecen en los logs de la Application en Dokploy. Se registra el arranque, la parada y, por cada petición distinta de `GET /health`, el proveedor reconocido, el estado HTTP, el tiempo total, el tamaño de respuesta y si procede de caché, de una petición compartida o del origen. Los errores se registran mediante categorías fijas. No se incluyen IPs, rutas, búsquedas, URLs, cabeceras, cookies, cuerpos ni mensajes de error originales. El tiempo incluye la espera en cola y la respuesta del origen. Los logs de acceso de Traefik son independientes: revisa su configuración de privacidad y retención.
+
+Los límites actuales son básicos: 60 solicitudes por minuto por dirección observada, un máximo configurable de 20 peticiones únicas pendientes, una sola petición al origen activa, separación mínima de 250 ms entre inicios y un máximo de 2 MB para el HTML/JSON del origen. El límite por dirección también cuenta las respuestas en caché, pero se aplica después de validar la ruta; el healthcheck no cuenta. Los contadores son por proceso y se pierden al reiniciar. No son un límite de ancho de banda ni una defensa completa contra tráfico distribuido. La caché responde durante 30 segundos y comparte las peticiones idénticas en curso.
+
+Para un servicio público se propone añadir dos capas: (1) un límite global y otro por cliente, con ráfaga acotada y respuesta `429` con `Retry-After`, antes de encolar; (2) límites de concurrencia, tasa de conexiones y tamaño en Traefik, más monitorización de bytes entrantes y salientes y alertas por consumo en el VPS. El límite por cliente solo es fiable si toda la cadena de proxies identifica la IP correctamente y bloquea cabeceras falsificadas. Si se usan varias réplicas, contadores y cuotas tendrían que compartirse, por ejemplo con Redis. Un límite de peticiones no garantiza un máximo de GB transferidos; para eso hacen falta métricas y límites de ancho de banda o cuota en el proxy, firewall o proveedor del VPS. No se ha habilitado automáticamente una política nueva para evitar cortar a usuarios legítimos.
+
 Referencia: [Build Type de Dokploy](https://docs.dokploy.com/docs/core/applications/build-type) y [configuración de dominios](https://docs.dokploy.com/docs/core/domains/others).
 
 ## Despliegue alternativo con Docker Compose
@@ -54,7 +62,7 @@ Genera después un manifiesto instalable de Seanime desde la raíz del repositor
 GATEWAY_URL=https://gateway.tudominio.example node src/MangaDex/build.cjs
 ```
 
-En PowerShell: `$env:GATEWAY_URL='https://gateway.tudominio.example'; node src/MangaDex/build.cjs`. Instala `src/MangaDex/mangadex.json`. La URL no es un secreto y quedará incluida en la extensión. Para publicar la extensión por `payloadURI` hay que publicar un payload construido con esa dirección: `main.ts` contiene deliberadamente un marcador.
+En PowerShell: `$env:GATEWAY_URL='https://gateway.tudominio.example'; node src/MangaDex/build.cjs`. Instala `src/MangaDex/mangadex.json`. La URL no es un secreto y quedará incluida en la extensión. La extensión publicada también permite modificarla en sus ajustes.
 
 ## Límites de MangaDex
 
