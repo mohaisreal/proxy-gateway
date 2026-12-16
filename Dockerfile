@@ -3,6 +3,7 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY *.mjs ./
+RUN mkdir -p /data && chown pwuser:pwuser /data
 USER pwuser
 ENV PORT=8080
 EXPOSE 8080

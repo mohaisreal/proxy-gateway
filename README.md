@@ -10,7 +10,7 @@ El repositorio debe estar accesible desde Dokploy y contener estos archivos en l
 
 1. Crea un proyecto y una **Application** en Dokploy. Configura el proveedor Git, el repositorio `mohaisreal/proxy-gateway` y la rama `main`.
 2. En la configuración del repositorio, establece **Build Path** en `/`. En **Build Type**, selecciona `Dockerfile`, con **Dockerfile Path** `Dockerfile` y **Docker Context Path** `.`. Guarda los cambios.
-3. En **Environment**, configura `PORT=8080` y, opcionalmente, `MAX_PENDING=20`. Usa una sola réplica: las cookies, la cola, la caché y el límite de peticiones viven en memoria y no se comparten entre réplicas.
+3. En **Advanced → Mounts**, crea un **Volume Mount** con nombre `proxy-gateway-quota` y ruta de montaje `/data`. Sin un volumen persistente montado ahí, el gateway no arranca. En **Environment**, configura `PORT=8080` y, opcionalmente, `MAX_PENDING=20`. Usa una sola réplica: el contador no admite escrituras simultáneas desde varias instancias y la cola y la caché tampoco se comparten.
 4. En **Domains**, añade un dominio o genera uno, con ruta `/` y **Container Port** `8080`. Para un dominio propio, apunta el DNS al VPS y activa HTTPS con un certificado válido. No publiques el puerto 8080 en **Advanced → Ports**: Traefik se conecta al puerto interno.
 5. Despliega la aplicación. La imagen incluye un healthcheck contra `/health`. Comprueba después `https://TU-DOMINIO/health` y la búsqueda de prueba de abajo. La salud confirma que responde el servidor HTTP; no comprueba que MangaDex o Chromium funcionen.
 
@@ -21,6 +21,12 @@ Por defecto, `TRUST_PROXY` está desactivado y el límite de 60 peticiones por m
 ## Logs y límites de tráfico
 
 Los logs de ejecución se escriben en stdout/stderr en formato JSON y aparecen en los logs de la Application en Dokploy. Se registra el arranque, la parada y, por cada petición distinta de `GET /health`, el proveedor reconocido, el estado HTTP, el tiempo total, el tamaño de respuesta y si procede de caché, de una petición compartida o del origen. Los errores se registran mediante categorías fijas. No se incluyen IPs, rutas, búsquedas, URLs, cabeceras, cookies, cuerpos ni mensajes de error originales. El tiempo incluye la espera en cola y la respuesta del origen. Los logs de acceso de Traefik son independientes: revisa su configuración de privacidad y retención.
+
+La cuota mensual limita a **4,75 TB decimales** (`4.750.000.000.000` bytes) la suma de los cuerpos JSON enviados por el gateway. Deja 250 GB de margen respecto al presupuesto de 5 TB, pero **no garantiza** que el proveedor mida menos de 5 TB: sus cifras pueden incluir cabeceras, TLS, tráfico entrante, retransmisiones, healthchecks, errores 429/503 y otros servicios. Las imágenes de MangaDex no atraviesan el gateway. Consulta también el contador de red del proveedor y configura allí alertas y cortes si están disponibles.
+
+El contador se guarda en `/data/monthly-quota.json` antes de enviar cada respuesta; tras un fallo puede contar bytes no entregados, pero no los descuenta. Se reinicia el día 1 a las 00:00 UTC, que puede diferir del ciclo de facturación del proveedor. Empieza a contar desde la activación, no recupera el tráfico anterior, y borrar o sustituir el volumen reinicia la cuenta. Si no puede guardar el contador, rechaza peticiones con HTTP 503; al llegar al límite responde HTTP 429 con `Retry-After`. `/health` sigue disponible y las respuestas de rechazo y de salud no cuentan. El servicio exige un volumen montado, pero no puede verificar que ese volumen no se vaya a borrar o sustituir. Guarda copias de seguridad y mantén una sola réplica.
+
+Al cruzar 2,5 TB, 4 TB y 4,5 TB se escribe un evento `quota_threshold` en los logs. **Son eventos de log, no notificaciones automáticas**: para recibir avisos fuera de Dokploy hay que conectar un sistema de monitorización. `MONTHLY_QUOTA_BYTES` permite bajar el límite para pruebas o ser más conservador; no admite valores superiores al límite predeterminado. Una cuota de cuerpos JSON no reemplaza los rate limits ni una cuota de tráfico de red impuesta por el proveedor.
 
 Los límites actuales son básicos: 60 solicitudes por minuto por dirección observada, un máximo configurable de 20 peticiones únicas pendientes, una sola petición al origen activa, separación mínima de 250 ms entre inicios y un máximo de 2 MB para el HTML/JSON del origen. El límite por dirección también cuenta las respuestas en caché, pero se aplica después de validar la ruta; el healthcheck no cuenta. Los contadores son por proceso y se pierden al reiniciar. No son un límite de ancho de banda ni una defensa completa contra tráfico distribuido. La caché responde durante 30 segundos y comparte las peticiones idénticas en curso.
 
@@ -47,7 +53,7 @@ gateway.tudominio.example {
 }
 ```
 
-En este ejemplo Compose activa `TRUST_PROXY=true`: no abras directamente el puerto 8080 a Internet y asegúrate de que Caddy sobrescribe `X-Real-IP`. El gateway limita a 60 peticiones por minuto por IP, una cola de 20 peticiones únicas, caché temporal y navegación secuencial. Son límites básicos para una primera prueba, no una garantía contra abuso distribuido; usa también límites en el proxy y monitoriza CPU, memoria y tráfico. Los datos y las cookies son compartidos; no introduzcas credenciales personales.
+En este ejemplo Compose activa `TRUST_PROXY=true`: no abras directamente el puerto 8080 a Internet y asegúrate de que Caddy sobrescribe `X-Real-IP`. El volumen `quota-data` conserva el contador entre reinicios. El gateway limita a 60 peticiones por minuto por IP, una cola de 20 peticiones únicas, caché temporal y navegación secuencial. Son límites básicos para una primera prueba, no una garantía contra abuso distribuido; usa también límites en el proxy y monitoriza CPU, memoria y tráfico. Los datos y las cookies son compartidos; no introduzcas credenciales personales.
 
 Comprueba primero:
 
