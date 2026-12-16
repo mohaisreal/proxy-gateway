@@ -7,9 +7,9 @@ services:
     volumes:
       - quota-data:/data
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8091:8091"
     environment:
-      PORT: 8080
+      PORT: 8091
       MAX_PENDING: 20
       TRUST_PROXY: "true"
     security_opt:

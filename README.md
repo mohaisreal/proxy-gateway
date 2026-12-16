@@ -10,11 +10,13 @@ El repositorio debe estar accesible desde Dokploy y contener estos archivos en l
 
 1. Crea un proyecto y una **Application** en Dokploy. Configura el proveedor Git, el repositorio `mohaisreal/proxy-gateway` y la rama `main`.
 2. En la configuración del repositorio, establece **Build Path** en `/`. En **Build Type**, selecciona `Dockerfile`, con **Dockerfile Path** `Dockerfile` y **Docker Context Path** `.`. Guarda los cambios.
-3. En **Advanced → Mounts**, crea un **Volume Mount** con nombre `proxy-gateway-quota` y ruta de montaje `/data`. Sin un volumen persistente montado ahí, el gateway no arranca. En **Environment**, configura `PORT=8080` y, opcionalmente, `MAX_PENDING=20`. Usa una sola réplica: el contador no admite escrituras simultáneas desde varias instancias y la cola y la caché tampoco se comparten.
-4. En **Domains**, añade un dominio o genera uno, con ruta `/` y **Container Port** `8080`. Para un dominio propio, apunta el DNS al VPS y activa HTTPS con un certificado válido. No publiques el puerto 8080 en **Advanced → Ports**: Traefik se conecta al puerto interno.
+3. En **Advanced → Mounts**, crea un **Volume Mount** con nombre `proxy-gateway-quota` y ruta de montaje `/data`. Sin un volumen persistente montado ahí, el gateway no arranca. En **Environment**, configura `PORT=8091` y, opcionalmente, `MAX_PENDING=20`. Usa una sola réplica: el contador no admite escrituras simultáneas desde varias instancias y la cola y la caché tampoco se comparten.
+4. En **Domains**, añade un dominio o genera uno, con ruta `/` y **Container Port** `8091`. Para un dominio propio, apunta el DNS al VPS y activa HTTPS con un certificado válido. No publiques el puerto 8091 en **Advanced → Ports**: Traefik se conecta al puerto interno.
 5. Despliega la aplicación. La imagen incluye un healthcheck contra `/health`. Comprueba después `https://TU-DOMINIO/health` y la búsqueda de prueba de abajo. La salud confirma que responde el servidor HTTP; no comprueba que MangaDex o Chromium funcionen.
 
 La primera petición puede tardar hasta aproximadamente un minuto si aparece un desafío. `/dev/shm` debe tener espacio suficiente para Chromium; si hay cierres del navegador o errores de memoria, aumenta la memoria compartida del contenedor si tu versión de Dokploy permite configurarla. La imagen es grande porque incluye Chromium y sus dependencias. Los reinicios descartan las sesiones.
+
+Al actualizar una instalación que usaba 8080, cambia también la variable `PORT` y el **Container Port** del dominio a `8091`; estos dos valores deben coincidir. Mantén el volumen `/data` existente. La URL pública HTTPS no cambia. El puerto del contenedor no identifica ni bloquea visitantes del dominio: las solicitudes a HTTPS siguen llegando a Traefik. Si habías publicado el puerto anterior mediante **Advanced → Ports**, retira únicamente esa publicación de esta aplicación, sin alterar puertos de otros servicios.
 
 Por defecto, `TRUST_PROXY` está desactivado y el límite de 60 peticiones por minuto se aplica a la dirección de la conexión; detrás de Traefik eso puede agrupar a varios usuarios. Si has verificado que solo el proxy de confianza puede alcanzar el contenedor y que sustituye `X-Real-IP` por la IP correcta, establece `TRUST_PROXY=true` y redespliega. Si hay otro proxy delante de Traefik, configura sus direcciones de confianza en Traefik; no aceptes cabeceras enviadas directamente por el cliente. Comprueba el comportamiento de tu instalación antes de depender de este límite.
 
@@ -40,20 +42,20 @@ Necesitas Docker Compose, un dominio HTTPS y un proxy inverso. En el VPS:
 
 ```sh
 docker compose up -d --build
-curl http://127.0.0.1:8080/health
+curl http://127.0.0.1:8091/health
 ```
 
 El puerto se publica solo en loopback. Ejemplo de Caddy en el host, que obtiene TLS y sobrescribe la IP indicada por el cliente:
 
 ```caddy
 gateway.tudominio.example {
-    reverse_proxy 127.0.0.1:8080 {
+    reverse_proxy 127.0.0.1:8091 {
         header_up X-Real-IP {remote_host}
     }
 }
 ```
 
-En este ejemplo Compose activa `TRUST_PROXY=true`: no abras directamente el puerto 8080 a Internet y asegúrate de que Caddy sobrescribe `X-Real-IP`. El volumen `quota-data` conserva el contador entre reinicios. El gateway limita a 60 peticiones por minuto por IP, una cola de 20 peticiones únicas, caché temporal y navegación secuencial. Son límites básicos para una primera prueba, no una garantía contra abuso distribuido; usa también límites en el proxy y monitoriza CPU, memoria y tráfico. Los datos y las cookies son compartidos; no introduzcas credenciales personales.
+En este ejemplo Compose activa `TRUST_PROXY=true`: no abras directamente el puerto 8091 a Internet y asegúrate de que Caddy sobrescribe `X-Real-IP`. El volumen `quota-data` conserva el contador entre reinicios. El gateway limita a 60 peticiones por minuto por IP, una cola de 20 peticiones únicas, caché temporal y navegación secuencial. Son límites básicos para una primera prueba, no una garantía contra abuso distribuido; usa también límites en el proxy y monitoriza CPU, memoria y tráfico. Los datos y las cookies son compartidos; no introduzcas credenciales personales.
 
 Comprueba primero:
 

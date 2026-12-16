@@ -103,7 +103,7 @@ const server = http.createServer(async (req, res) => {
     send(res, result.status, result.body)
   } catch (error) { info.reason = classifyError(error); send(res, 502, { error: info.reason }) }
 })
-const port = Number(process.env.PORT) || 8080
+const port = Number(process.env.PORT) || 8091
 server.on('error', () => { log('error', 'server_error', { reason: 'listen_failed' }); process.exitCode = 1 })
 server.listen(port, '0.0.0.0', () => log('info', 'startup', { port, max_pending: maxPending, trust_proxy: process.env.TRUST_PROXY === 'true', quota_month: quota.state.month, quota_used_bytes: quota.state.bytes, quota_limit_bytes: quota.limit }))
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => {
