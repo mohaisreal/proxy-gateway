@@ -21,7 +21,7 @@ export function resolveProfile(name, path, query) {
     if (search ? !seen.has('keyword') : !seen.has('title_no') || (viewer && !seen.has('episode_no'))) return null
     const url = new URL(path, 'https://www.webtoons.com')
     url.search = query.toString()
-    return { url: url.href, origin: url.origin, format: 'html' }
+    return { url: url.href, origin: url.origin, format: 'html', directFirst: true, cacheMs: search ? 120_000 : list ? 300_000 : 30_000 }
   }
   if (name === 'animejara') {
     if (!(/^\/catalogo\/$/.test(path) || /^\/(?:anime|episode|movie)\/[a-z0-9-]+\/$/i.test(path))) return null

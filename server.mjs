@@ -4,6 +4,7 @@ import { resolveProfile } from './profiles.mjs'
 import { BrowserTransport } from './transport.mjs'
 import { log, classifyError } from './logging.mjs'
 import { DEFAULT_QUOTA_BYTES, MonthlyQuota, requireMountedDirectory } from './quota.mjs'
+import { ResponseCache } from './cache.mjs'
 
 const transport = new BrowserTransport()
 let quota
@@ -21,7 +22,7 @@ const maxPending = Math.max(1, Math.min(100, Number(process.env.MAX_PENDING) || 
 let pending = 0
 let tail = Promise.resolve()
 let lastStart = 0
-const inFlight = new Map(), cache = new Map(), clients = new Map()
+const inFlight = new Map(), cache = new ResponseCache(), clients = new Map()
 function send(res, status, body, exempt = false) {
   const json = JSON.stringify(body)
   if (!exempt) {
@@ -79,8 +80,7 @@ const server = http.createServer(async (req, res) => {
   if (++counter.count > 60) { info.reason = 'client_rate_limit'; return send(res, 429, { error: 'Rate limit' }) }
   for (const [key, value] of clients) if (now - value.time > 120000) clients.delete(key)
   const entry = cache.get(profile.url)
-  if (entry && entry.expires > now) { info.source = 'cache'; return send(res, 200, entry.body) }
-  for (const [key, value] of cache) if (value.expires <= now) cache.delete(key)
+  if (entry !== undefined) { info.source = 'cache'; return send(res, 200, entry) }
   let task = inFlight.get(profile.url)
   info.source = task ? 'shared' : 'upstream'
   if (!task) {
@@ -99,10 +99,7 @@ const server = http.createServer(async (req, res) => {
   try {
     const result = await task
     if (result.status >= 400) info.reason = result.status === 429 ? 'upstream_rate_limit' : 'upstream_http_error'
-    if (result.status === 200) {
-      if (cache.size >= 500) cache.delete(cache.keys().next().value)
-      cache.set(profile.url, { body: result.body, expires: Date.now() + 30000 })
-    }
+    if (result.status === 200 && !(result.body?.upstreamStatus >= 400)) cache.set(profile.url, result.body, profile.cacheMs || 30000)
     send(res, result.status, result.body)
   } catch (error) { info.reason = classifyError(error); send(res, 502, { error: info.reason }) }
 })

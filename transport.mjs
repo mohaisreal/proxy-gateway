@@ -1,10 +1,15 @@
 import { chromium } from 'playwright'
+import { fetchPublicHtml } from './direct.mjs'
 
 // One navigation at a time: browser cookies stay on the VPS and a challenge
 // cannot race another request using the same browser context.
 export class BrowserTransport {
   constructor() { this.context = null; this.browser = null }
   async request(profile) {
+    if (profile.directFirst) {
+      const direct = await fetchPublicHtml(profile)
+      if (direct) return direct
+    }
     if (!this.browser || !this.browser.isConnected()) {
       this.browser = await chromium.launch({ headless: true })
       const version = this.browser.version()
